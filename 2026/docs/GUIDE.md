@@ -1,4 +1,10 @@
-# Local walkthrough
+# From proposal to execution
+
+The timelock grants proposer, canceller and executor roles to the governor. The original deployer renounces timelock administration. Anyone with the necessary proposal rights can submit target, value and calldata arrays. Preserve their exact order and the original description.
+
+Votes use the proposal snapshot. A yes majority and quorum lead to a queued operation. Voting delay and period count blocks, while the timelock counts seconds. The workflow changes the delay through a call from the timelock to itself.
+
+## Local walkthrough
 
 Deploy.run initializes the contracts. LocalDemo.run also performs the interactions below. The broadcast sender owns the initial balances and roles. Amounts use base units unless scaled by ether.
 
@@ -18,36 +24,55 @@ Deploy.run initializes the contracts. LocalDemo.run also performs the interactio
         bytes[] memory d = new bytes[](1);
         d[0] = abi.encodeCall(delay.updateDelay, (2 days));
         uint256 id = gov.propose(t, v, d, "Increase delay");
-        
+
 ~~~
 
-## Interface notes
+## Contract reference
 
-@notice Delegated ERC-20 balances are checkpointed by block. Proposals wait one block before a 100-block vote. Four percent quorum and a majority are required before the one-day timelock. The deployer relinquishes timelock administration.
-contract Ballot is ERC20Votes {
-@notice Self-governed execution queue with delegated voting power.
-contract Assembly is Governor, GovernorCountingSimple, GovernorVotesQuorumFraction, GovernorTimelockControl {
-@notice Delay before the snapshot in blocks.
+### `votingDelay`
 
-- function votingDelay() public pure override returns (uint256) {
-@notice Duration in blocks.
+Delay before the snapshot in blocks.
 
-- function votingPeriod() public pure override returns (uint256) {
-@inheritdoc Governor
+~~~solidity
+function votingDelay() public pure override returns (uint256)
+~~~
 
-- function state(uint256 id) public view override(Governor, GovernorTimelockControl) returns (ProposalState) {
-@inheritdoc Governor
+### `votingPeriod`
 
-- function proposalNeedsQueuing(uint256 id) public view override(Governor, GovernorTimelockControl) returns (bool) {
+Duration in blocks.
 
-- function _queueOperations(uint256 id, address[] memory t, uint256[] memory v, bytes[] memory d, bytes32 h)
+~~~solidity
+function votingPeriod() public pure override returns (uint256)
+~~~
 
-- function _executeOperations(uint256 id, address[] memory t, uint256[] memory v, bytes[] memory d, bytes32 h)
+## Reproduce verification
 
-- function _cancel(address[] memory t, uint256[] memory v, bytes[] memory d, bytes32 h)
+Use `forge test --match-contract Boundaries -vvvv` for edge cases and `forge test --match-contract Suite` for the complete workflow, fuzz cases and invariants. Run `forge coverage` and inspect the row for `src/Assembly.sol`. The combined total also includes dependency code. A passing invariant only checks the property written in the test over the generated calls.
 
-- function _executor() internal view override(Governor, GovernorTimelockControl) returns (address) {
+Local verification used Forge 1.3.5 and Solidity 0.8.30 with the Cancun EVM and 200 optimizer runs. The configuration targets Solidity 0.8.39. Regenerate gas measurements with `forge snapshot` when changing the compiler.
 
-## Reproduce measurements
+## Continuous integration configuration
 
-Run forge snapshot to refresh .gas-snapshot. Compare numbers only with the same compiler, optimizer and test inputs. Use forge test -vvvv for per-call event and balance traces.
+The following workflow is provided for review. It is inactive until installed at `.github/workflows/portfolio.yml` in the repository root.
+
+~~~yaml
+name: Portfolio checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - run: |
+          if [ -d 2026 ]; then cd 2026; fi
+          make deps check demo
+          forge test --gas-report
+          forge coverage
+~~~
