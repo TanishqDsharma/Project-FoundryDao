@@ -1,3 +1,5 @@
+Boundaries:testCancel() (gas: 74763)
+Boundaries:testClock() (gas: 11575)
 Suite:invariantAccounting() (runs: 64, calls: 2048, reverts: 1727)
-Suite:testFuzzDelegate(address) (runs: 1000, Î¼: 79785, ~: 79785)
+Suite:testFuzzDelegate(address) (runs: 1000, μ: 79785, ~: 79785)
 Suite:testWorkflow() (gas: 270598)
